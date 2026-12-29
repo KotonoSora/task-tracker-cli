@@ -23,12 +23,15 @@ task-tracker-cli/
 │   └── task-cli.jar            # Build output (created by build.sh)
 ├── scripts/
 │   ├── build.sh                # Compile source and package into dist/task-cli.jar
-│   └── run.sh                  # Run dist/task-cli.jar
-└── src/
-    ├── com.app/                # Entry point (MainApp)
-    ├── com.cli/                # Command-line interface (TaskCli)
-    ├── com.jsonutils/          # JSON parser, serializer, JsonPath, utilities
-    └── com.tasktracker/        # Task model, services, and storage
+│   ├── run.sh                  # Run dist/task-cli.jar
+│   └── test.sh                 # Build and run the dependency-free test suite
+├── src/
+│   ├── com.app/                # Entry point (MainApp)
+│   ├── com.cli/                # Command-line interface (TaskCli)
+│   ├── com.jsonutils/          # JSON parser, serializer, JsonPath, utilities
+│   └── com.tasktracker/        # Task model, services, and storage
+└── tests/
+    └── com/tests/              # Unit and CLI integration tests (no external framework)
 ```
 
 ## Build
@@ -38,6 +41,14 @@ task-tracker-cli/
 ```
 
 This compiles all modules into `out/` and packages the application into `dist/task-cli.jar`.
+
+## Test
+
+```bash
+bash ./scripts/test.sh
+```
+
+This rebuilds the jar, compiles the dependency-free Java test suite under `tests/` against the compiled modules, and runs unit, JSON library, storage, security, and CLI integration checks.
 
 ## Run
 
@@ -54,7 +65,10 @@ java -jar dist/task-cli.jar <command> [arguments]
 ## Usage
 
 ```bash
-# Add a task
+# Show available commands
+task-cli help
+
+# Add a task (starts in "todo" status)
 task-cli add "Buy groceries"
 # Task added successfully (ID: 1)
 
@@ -69,13 +83,50 @@ task-cli mark-done 1
 # List all tasks
 task-cli list
 
-# List by status
+# List by status: todo, in-progress, or done
 task-cli list todo
 task-cli list in-progress
 task-cli list done
+
+# Search tasks by description (case-insensitive)
+task-cli search "groceries"
+# No tasks found.
+
+# Remove all completed tasks
+task-cli clear-done
+# Removed 2 completed tasks
+
+# Show totals by status
+task-cli stats
+# Total: 3
+# todo: 1
+# in-progress: 1
+# done: 1
 ```
 
-Tasks are stored in `data/tasks.json`.
+Status names are case-sensitive: `todo`, `in-progress`, and `done`.
+
+Read-only commands (`list`, `search`, `stats`, `help`, and running with no arguments) do not modify the task file. Commands that change tasks (`add`, `update`, `delete`, `mark-in-progress`, `mark-done`, `clear-done`) save their changes automatically.
+
+## Task Storage
+
+Tasks are stored in `data/tasks.json` as a JSON array. The file is created automatically on the first write if it does not exist.
+
+```json
+[
+  {
+    "id": 1,
+    "description": "Buy groceries",
+    "status": 0,
+    "createdAt": "2026-01-15 09:30:00",
+    "updatedAt": "2026-01-15 09:30:00"
+  }
+]
+```
+
+Status codes in the file are `0` for `todo`, `1` for `in-progress`, and `2` for `done`. Timestamps use the `yyyy-MM-dd HH:mm:ss` format.
+
+Task IDs are assigned from the highest existing ID plus one. Extra arguments are rejected for all commands.
 
 ## Configure an Alias
 

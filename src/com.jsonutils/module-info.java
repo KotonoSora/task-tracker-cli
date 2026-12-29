@@ -1,4 +1,5 @@
 module com.jsonutils {
+    exports exception;
     exports parser;
     exports converter;
     exports serializer;

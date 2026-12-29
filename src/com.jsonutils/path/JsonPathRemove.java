@@ -29,12 +29,15 @@ public final class JsonPathRemove {
 
         String lastSegment = segments.getLast();
 
-        if (parent instanceof Map<?, ?> map) {
-            return removeProperty(map, lastSegment);
+        if (JsonPathSupport.isObject(parent)) {
+            return JsonPathSupport.remove(parent, lastSegment);
         }
 
-        if (parent instanceof List<?> list) {
-            return removeIndex(list, lastSegment);
+        if (JsonPathSupport.isArray(parent)) {
+            int position = validateIndex(
+                    lastSegment,
+                    JsonPathSupport.size(parent) - 1);
+            return JsonPathSupport.removeAt(parent, position);
         }
 
         throw new JsonPathException(
@@ -56,22 +59,22 @@ public final class JsonPathRemove {
         for (int i = 0; i < segments.size() - 1; i++) {
             String segment = segments.get(i);
 
-            if (current instanceof Map<?, ?> map) {
+            if (JsonPathSupport.isObject(current)) {
 
-                if (!map.containsKey(segment)) {
+                if (!JsonPathSupport.containsKey(current, segment)) {
                     throw new JsonPathException(
                             "Property not found: " + segment);
                 }
 
-                current = map.get(segment);
+                current = JsonPathSupport.get(current, segment);
 
-            } else if (current instanceof List<?> list) {
+            } else if (JsonPathSupport.isArray(current)) {
 
                 int index = validateIndex(
                         segment,
-                        list.size());
+                        JsonPathSupport.size(current) - 1);
 
-                current = list.get(index);
+                current = JsonPathSupport.get(current, index);
 
             } else {
                 throw new JsonPathException(

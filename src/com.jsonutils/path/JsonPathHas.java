@@ -1,7 +1,6 @@
 package path;
 
 import java.util.List;
-import java.util.Map;
 
 import exception.JsonPathException;
 
@@ -37,23 +36,23 @@ public final class JsonPathHas {
 
         for (String segment : segments) {
 
-            if (current instanceof Map<?, ?> map) {
+            if (JsonPathSupport.isObject(current)) {
 
-                if (!map.containsKey(segment)) {
+                if (!JsonPathSupport.containsKey(current, segment)) {
                     return false;
                 }
 
-                current = map.get(segment);
+                current = JsonPathSupport.get(current, segment);
 
-            } else if (current instanceof List<?> list) {
+            } else if (JsonPathSupport.isArray(current)) {
 
                 int index = parseIndex(segment);
 
-                if (!containsIndex(list, index)) {
+                if (index >= JsonPathSupport.size(current)) {
                     return false;
                 }
 
-                current = list.get(index);
+                current = JsonPathSupport.get(current, index);
 
             } else {
                 return false;
@@ -74,11 +73,11 @@ public final class JsonPathHas {
 
         String property = segments.getLast();
 
-        if (!(parent instanceof Map<?, ?> map)) {
+        if (!JsonPathSupport.isObject(parent)) {
             return false;
         }
 
-        return map.containsKey(property);
+        return JsonPathSupport.containsKey(parent, property);
     }
 
     // ==============================
@@ -92,13 +91,13 @@ public final class JsonPathHas {
 
         String index = segments.getLast();
 
-        if (!(parent instanceof List<?> list)) {
+        if (!JsonPathSupport.isArray(parent)) {
             return false;
         }
 
         int position = parseIndex(index);
 
-        return position >= 0 && position < list.size();
+        return position >= 0 && position < JsonPathSupport.size(parent);
     }
 
     // ==============================
@@ -125,7 +124,9 @@ public final class JsonPathHas {
             return defaultValue;
         }
 
-        return getValue(path);
+        Object value = getValue(path);
+
+        return value != null ? value : defaultValue;
     }
 
     // ==============================
@@ -138,23 +139,23 @@ public final class JsonPathHas {
         for (int i = 0; i < segments.size() - 1; i++) {
             String segment = segments.get(i);
 
-            if (current instanceof Map<?, ?> map) {
+            if (JsonPathSupport.isObject(current)) {
 
-                if (!map.containsKey(segment)) {
+                if (!JsonPathSupport.containsKey(current, segment)) {
                     return null;
                 }
 
-                current = map.get(segment);
+                current = JsonPathSupport.get(current, segment);
 
-            } else if (current instanceof List<?> list) {
+            } else if (JsonPathSupport.isArray(current)) {
 
                 int index = parseIndex(segment);
 
-                if (index >= list.size()) {
+                if (index >= JsonPathSupport.size(current)) {
                     return null;
                 }
 
-                current = list.get(index);
+                current = JsonPathSupport.get(current, index);
 
             } else {
                 return null;
@@ -173,11 +174,17 @@ public final class JsonPathHas {
 
         for (String segment : JsonPathParser.parse(path)) {
 
-            if (current instanceof Map<?, ?> map) {
-                current = map.get(segment);
+            if (JsonPathSupport.isObject(current)) {
+                current = JsonPathSupport.get(current, segment);
 
-            } else if (current instanceof List<?> list) {
-                current = list.get(parseIndex(segment));
+            } else if (JsonPathSupport.isArray(current)) {
+                int index = parseIndex(segment);
+
+                if (index >= JsonPathSupport.size(current)) {
+                    return null;
+                }
+
+                current = JsonPathSupport.get(current, index);
 
             } else {
                 return null;
@@ -205,7 +212,4 @@ public final class JsonPathHas {
         }
     }
 
-    private boolean containsIndex(List<?> list, int index) {
-        return index >= 0 && index < list.size();
-    }
 }

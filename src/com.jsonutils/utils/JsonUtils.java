@@ -2,8 +2,10 @@ package utils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 
@@ -80,20 +82,44 @@ public final class JsonUtils {
                 "JSON content cannot be null");
 
         Path absolutePath = path.toAbsolutePath();
-
         Path parent = absolutePath.getParent();
 
         if (parent != null) {
             Files.createDirectories(parent);
         }
 
-        Files.writeString(
-                absolutePath,
-                content,
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE);
+        Path tempDirectory = parent != null
+                ? parent
+                : Path.of(".").toAbsolutePath();
+
+        Path tempFile = Files.createTempFile(
+                tempDirectory,
+                ".json-",
+                ".tmp");
+
+        try {
+            Files.writeString(
+                    tempFile,
+                    content,
+                    StandardCharsets.UTF_8,
+                    StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE);
+
+            try {
+                Files.move(
+                        tempFile,
+                        absolutePath,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(
+                        tempFile,
+                        absolutePath,
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tempFile);
+        }
     }
 
 }
