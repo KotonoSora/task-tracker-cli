@@ -57,8 +57,15 @@ public final class TaskStorage {
             throw new IllegalArgumentException("Each task must be a JSON object");
         }
 
+        int id = requireInt(json, "id");
+
+        if (id <= 0) {
+            throw new IllegalArgumentException(
+                    "Task id must be positive: " + id);
+        }
+
         return new Task(
-                requireInt(json, "id"),
+                id,
                 requireString(json, "description"),
                 TaskStatus.fromCode(requireInt(json, "status")),
                 requireString(json, "createdAt"),

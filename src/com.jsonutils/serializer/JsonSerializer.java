@@ -56,7 +56,7 @@ public class JsonSerializer {
 
         serializeValue(value, output, visited);
 
-        return formatter.format(output.toString(), style);
+        return formatter.formatGenerated(output.toString(), style);
     }
 
     // =====================================
@@ -93,6 +93,16 @@ public class JsonSerializer {
                         visited);
             } finally {
                 visited.remove(jsonArray);
+            }
+
+        } else if (value instanceof Map<?, ?> map) {
+
+            checkCircularReference(map, visited);
+
+            try {
+                serializerMap(map, output, visited);
+            } finally {
+                visited.remove(map);
             }
 
         } else if (value instanceof Collection<?> collection) {
@@ -143,15 +153,8 @@ public class JsonSerializer {
     // Serialize Object
     // =====================================
 
-    public void serializerObject(JsonObject object) {
-
-        StringBuilder output = new StringBuilder();
-
-        serializerObject(
-                object,
-                output,
-                java.util.Collections.newSetFromMap(
-                        new IdentityHashMap<>()));
+    public String serializerObject(JsonObject object) {
+        return serializer(object);
     }
 
     private void serializerObject(
@@ -190,13 +193,43 @@ public class JsonSerializer {
     }
 
     // =====================================
-    // Serialize Array
+    // Serialize Map
     // =====================================
 
-    public void serializerArray() {
-        throw new UnsupportedOperationException(
-                "Use serializer(Object) to serialize an array");
+    private void serializerMap(
+            Map<?, ?> map,
+            StringBuilder output,
+            Set<Object> visited) {
+
+        output.append('{');
+
+        boolean first = true;
+
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+
+            if (!(entry.getKey() instanceof String key)) {
+
+                throw new JsonSerializationException(
+                        "JSON object key must be a String: "
+                                + entry.getKey());
+            }
+
+            if (!first) {
+                output.append(',');
+            }
+
+            output.append(formatter.escapeString(key));
+            output.append(':');
+            serializeValue(entry.getValue(), output, visited);
+            first = false;
+        }
+
+        output.append('}');
     }
+
+    // =====================================
+    // Serialize Array
+    // =====================================
 
     private void serializerArray(
             Collection<?> array,
@@ -256,11 +289,6 @@ public class JsonSerializer {
     // Serialize String
     // =====================================
 
-    public void serializerString() {
-        throw new UnsupportedOperationException(
-                "Use serializer(Object) to serialize a string");
-    }
-
     private void serializerString(
             String value,
             StringBuilder output) {
@@ -272,11 +300,6 @@ public class JsonSerializer {
     // =====================================
     // Serialize Number
     // =====================================
-
-    public void serializerNumber() {
-        throw new UnsupportedOperationException(
-                "Use serializer(Object) to serialize a number");
-    }
 
     private void serializerNumber(
             Number value,
@@ -319,11 +342,6 @@ public class JsonSerializer {
     // Serialize Boolean
     // =====================================
 
-    public void serializerBoolean() {
-        throw new UnsupportedOperationException(
-                "Use serializer(Object) to serialize a boolean");
-    }
-
     private void serializerBoolean(
             Boolean value,
             StringBuilder output) {
@@ -334,11 +352,6 @@ public class JsonSerializer {
     // =====================================
     // Serialize Null
     // =====================================
-
-    public void serializerNull() {
-        throw new UnsupportedOperationException(
-                "Use serializer(Object) to serialize null");
-    }
 
     private void serializerNull(StringBuilder output) {
         output.append("null");
