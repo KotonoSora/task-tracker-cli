@@ -4,18 +4,21 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
+import array.JsonArray;
 import exception.JsonPathException;
+import object.JsonObject;
 
 public final class JsonPathGetter {
 
     private final Object source;
 
     public JsonPathGetter(Object source) {
-        this.source = Objects.requireNonNull(
-                source,
-                "JSON source cannot be null");
+        if (source == null) {
+            throw new JsonPathException("JSON source cannot be null");
+        }
+
+        this.source = source;
     }
 
     // ==============================
@@ -98,6 +101,10 @@ public final class JsonPathGetter {
             return null;
         }
 
+        if (value instanceof JsonObject json) {
+            return json.toMap();
+        }
+
         if (value instanceof Map<?, ?> map) {
             for (Object key : map.keySet()) {
                 if (!(key instanceof String)) {
@@ -120,6 +127,10 @@ public final class JsonPathGetter {
             return null;
         }
 
+        if (value instanceof JsonArray json) {
+            return json.toList();
+        }
+
         if (value instanceof List<?> list) {
             return (List<Object>) list;
         }
@@ -136,11 +147,13 @@ public final class JsonPathGetter {
 
         return switch (value) {
             case String string -> string.length();
+            case JsonObject object -> object.size();
+            case JsonArray array -> array.size();
             case Map<?, ?> map -> map.size();
             case List<?> list -> list.size();
             default -> throw typeMismatch(
                     path,
-                    "String, Map or List",
+                    "String, JsonObject, JsonArray, Map or List",
                     value);
         };
     }
@@ -152,13 +165,35 @@ public final class JsonPathGetter {
     public Double getDouble(String path) {
         Number number = getNumber(path);
 
-        return number == null ? null : number.doubleValue();
+        if (number == null) {
+            return null;
+        }
+
+        double result = number.doubleValue();
+
+        if (!Double.isFinite(result)) {
+            throw new JsonPathException(
+                    "Non-finite number at path: " + path);
+        }
+
+        return result;
     }
 
     public Float getFloat(String path) {
         Number number = getNumber(path);
 
-        return number == null ? null : number.floatValue();
+        if (number == null) {
+            return null;
+        }
+
+        float result = number.floatValue();
+
+        if (!Float.isFinite(result)) {
+            throw new JsonPathException(
+                    "Non-finite number at path: " + path);
+        }
+
+        return result;
     }
 
     public BigDecimal getBigDecimal(String path) {
@@ -255,20 +290,22 @@ public final class JsonPathGetter {
         Object current = source;
 
         for (String segment : segments) {
-            if (current instanceof Map<?, ?> map) {
+            if (JsonPathSupport.isObject(current)) {
 
-                if (!map.containsKey(segment)) {
+                if (!JsonPathSupport.containsKey(current, segment)) {
                     throw new JsonPathException(
                             "Property not found: " + path);
                 }
 
-                current = map.get(segment);
+                current = JsonPathSupport.get(current, segment);
 
-            } else if (current instanceof List<?> list) {
+            } else if (JsonPathSupport.isArray(current)) {
 
-                int index = parseIndex(segment, list.size());
+                int index = parseIndex(
+                        segment,
+                        JsonPathSupport.size(current));
 
-                current = list.get(index);
+                current = JsonPathSupport.get(current, index);
 
             } else {
                 throw new JsonPathException(
@@ -307,7 +344,23 @@ public final class JsonPathGetter {
             return new BigDecimal(integer);
         }
 
-        return new BigDecimal(number.toString());
+        if (number instanceof Double value && !Double.isFinite(value)) {
+            throw new JsonPathException(
+                    "Non-finite number cannot be converted");
+        }
+
+        if (number instanceof Float value && !Float.isFinite(value)) {
+            throw new JsonPathException(
+                    "Non-finite number cannot be converted");
+        }
+
+        try {
+            return new BigDecimal(number.toString());
+        } catch (NumberFormatException exception) {
+            throw new JsonPathException(
+                    "Invalid number: " + number,
+                    exception);
+        }
     }
 
     private JsonPathException typeMismatch(

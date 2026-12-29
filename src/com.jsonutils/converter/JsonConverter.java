@@ -135,12 +135,15 @@ public class JsonConverter {
 
         try {
 
-            if (value instanceof Double doubleValue) {
-                return doubleValue;
-            }
-
             if (value instanceof Number number) {
-                return number.doubleValue();
+                double result = number.doubleValue();
+
+                if (!Double.isFinite(result)) {
+                    throw new ArithmeticException(
+                            "Non-finite number");
+                }
+
+                return result;
             }
 
             if (value instanceof String string) {

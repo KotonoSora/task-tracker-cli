@@ -9,7 +9,7 @@ import exception.JsonPathException;
 
 public final class JsonPathParser {
 
-    private static final Pattern PATH_PATTERN = Pattern.compile("[^.[\\]]+|\\[(\\d+)\\]");
+    private static final Pattern PATH_PATTERN = Pattern.compile("[^.\\[\\]]+|\\[(\\d+)\\]");
 
     private JsonPathParser() {
     }

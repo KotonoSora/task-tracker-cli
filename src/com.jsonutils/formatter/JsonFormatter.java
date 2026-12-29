@@ -5,6 +5,8 @@ import java.util.Deque;
 import java.util.Objects;
 
 import exception.JsonFormatException;
+import exception.JsonParserException;
+import parser.JsonParser;
 
 public class JsonFormatter {
 
@@ -63,15 +65,34 @@ public class JsonFormatter {
             String json,
             JsonFormatStyle style) {
 
+        return format(json, style, true);
+    }
+
+    /**
+     * Formats JSON that was generated internally and is already known to be
+     * valid, skipping the extra parse validation pass.
+     */
+    public String formatGenerated(
+            String json,
+            JsonFormatStyle style) {
+
+        return format(json, style, false);
+    }
+
+    private String format(
+            String json,
+            JsonFormatStyle style,
+            boolean validate) {
+
         Objects.requireNonNull(
                 style,
                 "Format style cannot be null");
 
         return switch (style) {
 
-            case PRETTY -> prettyPrint(json);
+            case PRETTY -> prettyPrint(json, validate);
 
-            case COMPACT -> minify(json);
+            case COMPACT -> minify(json, validate);
         };
     }
 
@@ -80,8 +101,16 @@ public class JsonFormatter {
     // =====================================
 
     public String prettyPrint(String json) {
+        return prettyPrint(json, true);
+    }
+
+    private String prettyPrint(String json, boolean validate) {
 
         validateInput(json);
+
+        if (validate) {
+            validateJson(json);
+        }
 
         StringBuilder result = new StringBuilder();
 
@@ -140,14 +169,29 @@ public class JsonFormatter {
 
                     if (isEmptyContainer(json, i)) {
 
-                        result.append(
-                                getClosingCharacter(c));
-
-                        stack.pop();
-
-                        i = findNextNonWhitespace(
+                        int closingIndex = findNextNonWhitespace(
                                 json,
                                 i + 1);
+
+                        boolean inline = options.emptyContainerInline()
+                                || (c == ARRAY_OPEN
+                                && options.arrayStyle() == JsonFormatOptions.ArrayStyle.SINGLE_LINE);
+
+                        if (inline) {
+                            result.append(
+                                    getClosingCharacter(c));
+                            stack.pop();
+                        } else {
+                            depth++;
+                            appendNewLine(result);
+                            result.append(indent(depth - 1));
+                            result.append(
+                                    getClosingCharacter(c));
+                            depth--;
+                            stack.pop();
+                        }
+
+                        i = closingIndex;
 
                     } else {
 
@@ -240,8 +284,16 @@ public class JsonFormatter {
     // =====================================
 
     public String minify(String json) {
+        return minify(json, true);
+    }
+
+    private String minify(String json, boolean validate) {
 
         validateInput(json);
+
+        if (validate) {
+            validateJson(json);
+        }
 
         StringBuilder result = new StringBuilder();
 
@@ -622,6 +674,25 @@ public class JsonFormatter {
 
             throw new JsonFormatException(
                     "JSON input cannot be empty");
+        }
+    }
+
+    private void validateJson(String json) {
+
+        try {
+            new JsonParser(json).parse();
+        } catch (JsonParserException exception) {
+            String message = exception.getMessage();
+            int suffix = message.lastIndexOf(" at position ");
+
+            if (suffix >= 0) {
+                message = message.substring(0, suffix);
+            }
+
+            throw new JsonFormatException(
+                    message,
+                    exception.getIndex(),
+                    exception);
         }
     }
 }

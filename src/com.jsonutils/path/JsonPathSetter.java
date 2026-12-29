@@ -37,38 +37,40 @@ public final class JsonPathSetter {
             String segment = segments.get(i);
             String nextSegment = segments.get(i + 1);
 
-            if (current instanceof Map<?, ?> map) {
+            if (JsonPathSupport.isObject(current)) {
 
-                Map<String, Object> target = castMap(map);
+                if (!JsonPathSupport.containsKey(current, segment)
+                        || JsonPathSupport.get(current, segment) == null) {
 
-                if (!target.containsKey(segment)
-                        || target.get(segment) == null) {
-
-                    target.put(
+                    JsonPathSupport.put(
+                            current,
                             segment,
                             createContainer(nextSegment));
                 }
 
-                current = target.get(segment);
+                current = JsonPathSupport.get(current, segment);
 
-            } else if (current instanceof List<?> list) {
+            } else if (JsonPathSupport.isArray(current)) {
 
-                List<Object> target = castList(list);
+                int size = JsonPathSupport.size(current);
 
                 int index = validateIndex(
                         segment,
-                        target.size());
+                        size);
 
-                if (index == target.size()) {
-                    target.add(createContainer(nextSegment));
+                if (index == size) {
+                    JsonPathSupport.add(
+                            current,
+                            createContainer(nextSegment));
 
-                } else if (target.get(index) == null) {
-                    target.set(
+                } else if (JsonPathSupport.get(current, index) == null) {
+                    JsonPathSupport.set(
+                            current,
                             index,
                             createContainer(nextSegment));
                 }
 
-                current = target.get(index);
+                current = JsonPathSupport.get(current, index);
 
             } else {
                 throw new JsonPathException(
@@ -78,19 +80,20 @@ public final class JsonPathSetter {
 
         String lastSegment = segments.getLast();
 
-        if (current instanceof Map<?, ?> map) {
+        if (JsonPathSupport.isObject(current)) {
 
-            setProperty(
-                    castMap(map),
-                    lastSegment,
-                    value);
+            JsonPathSupport.put(current, lastSegment, value);
 
-        } else if (current instanceof List<?> list) {
+        } else if (JsonPathSupport.isArray(current)) {
 
-            setIndex(
-                    castList(list),
-                    lastSegment,
-                    value);
+            int size = JsonPathSupport.size(current);
+            int position = validateIndex(lastSegment, size);
+
+            if (position == size) {
+                JsonPathSupport.add(current, value);
+            } else {
+                JsonPathSupport.set(current, position, value);
+            }
 
         } else {
             throw new JsonPathException(
@@ -163,24 +166,4 @@ public final class JsonPathSetter {
         }
     }
 
-    // ==============================
-    // TYPE CASTING
-    // ==============================
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> castMap(Map<?, ?> map) {
-        for (Object key : map.keySet()) {
-            if (!(key instanceof String)) {
-                throw new JsonPathException(
-                        "JSON object contains a non-string key");
-            }
-        }
-
-        return (Map<String, Object>) map;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<Object> castList(List<?> list) {
-        return (List<Object>) list;
-    }
 }
